@@ -12,6 +12,7 @@ import sys
 
 import ROOT
 import SND_SubDetInfo as SND
+import simhits_helpers
 
 def finish():
     SND.finish()  # leave without PyROOT's teardown, which can crash
@@ -32,6 +33,8 @@ h_xy = ROOT.TH2D("SND_xy", "SND hits;x [m];y [m]; hits", 100, -0.5, 0.5,100,-0.5
 h_zy = ROOT.TH2D("SND_zy", "SND hits;z [m];y [m]; hits", 100, 26, 32,100,-0.5,0.5)
 h_ID = ROOT.TH1D("SND_detID","SND Detector ID (here being main subdetector)",10,0,10)
 
+h_hitP = ROOT.TH1D("hitP","Momentum of hits",400,0,400)
+
 h_HGC_ids = ROOT.TH1D("HGC_detIDs","HGC Plane ID Hits",125,0,125)
 h_MGC_ids = ROOT.TH1D("MGC detIDs","MGC Plane ID Hits",10,0,10)
 h_MTC_ids = ROOT.TH1D("MTC detIDs","MTC Plane ID Hits",43,0,43)
@@ -47,6 +50,9 @@ SND_ZEND = 31475.000
 for i in range(reader.GetNEntries()):
     nhits_muMTC = 0
     for h in hits(i):  # the hits of event i
+        #store only charged hits
+        if (simhits_helpers.charge(h) == 0):
+            continue
         if (h.position[2] > SND_ZSTART and h.position[2] < SND_ZEND):
          #if(h.pdg_code == 13 and h.track_id == 1):
          #print(i,h.position[0],h.position[1],h.position[2])
@@ -58,6 +64,7 @@ for i in range(reader.GetNEntries()):
          subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
          per_detector[detname] += 1
          h_subids[detname].Fill(subdetectorID)
+         h_hitP.Fill(simhits_helpers.momentum(h))
 
 print(f"{path}: {reader.GetNEntries()} events")
 for name, n in per_detector.most_common():
@@ -88,3 +95,8 @@ cDetIds.cd(2)
 h_MGC_ids.Draw()
 cDetIds.cd(3)
 h_MTC_ids.Draw()
+
+cP = ROOT.TCanvas("cP")
+cP.SetLogy()
+h_hitP.Draw()
+cP.Draw()
