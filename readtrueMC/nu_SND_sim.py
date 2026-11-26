@@ -17,15 +17,19 @@ import simhits_helpers
 def finish():
     SND.finish()  # leave without PyROOT's teardown, which can crash
 
-#sys.path.append(os.path.join(os.environ.get("CODE", ""), "analysis"))
-#import shipfiles as sf  # noqa: E402
+path = sys.argv[1] if len(sys.argv) > 1 else "nu_field_genie_reader_st_output.root"
+grootrackerpath = sys.argv[2] if len(sys.argv) > 2 else "NONE"
 
-path = sys.argv[1] if len(sys.argv) > 1 else "muon_gun.root"
+geniefile = ROOT.TFile.Open(grootrackerpath)
+genietree = geniefile.Get("gRooTracker")
 
 # An aegir file holds one RNTuple, "events", with one entry per event. A view
 # reads one field; calling it with an entry number gives that entry's value.
 reader = ROOT.RNTupleReader.Open("events", path)
 hits = reader.GetView["std::vector<SHiP::SimHit>"]("sim_hits")
+#simparticles = reader.GetView["std::vector<SHiP::SimParticle>"]("sim_particles")
+mcparticles = reader.GetView["std::vector<SHiP::MCParticle>"]("mc_particles")
+eventheader = reader.GetView["SHiP::EventHeader>"]("event_header")
 
 per_detector = collections.Counter()
 h_z = ROOT.TH1D("SND_z", "SND hits;z [m];hits", 6000, 26, 32)
@@ -33,7 +37,8 @@ h_xy = ROOT.TH2D("SND_xy", "SND hits;x [m];y [m]; hits", 100, -0.5, 0.5,100,-0.5
 h_zy = ROOT.TH2D("SND_zy", "SND hits;z [m];y [m]; hits", 100, 26, 32,100,-0.5,0.5)
 h_ID = ROOT.TH1D("SND_detID","SND Detector ID (here being main subdetector)",10,0,10)
 
-h_hitP = ROOT.TH1D("hitP","Momentum of hits",400,0,400)
+h_hitP = ROOT.TH1D("hitP","Momentum of hits[]",400,0,400)
+h_Ev = ROOT.TH1D("Ev","Initial Neutrino Energy;E[GeV]",400,0,400)
 
 h_HGC_ids = ROOT.TH1D("HGC_detIDs","HGC Plane ID Hits",125,0,125)
 h_MGC_ids = ROOT.TH1D("MGC detIDs","MGC Plane ID Hits",10,0,10)
@@ -47,8 +52,20 @@ cm2m = 0.001
 SND_ZSTART = 26425.000 #units are in mm
 SND_ZMTCSTART = 28000.000
 SND_ZEND = 31475.000
+genietree.BuildIndex("EvtNum")
+geniereader = ROOT.TTreeReader(genietree)
+genieP4 = ROOT.TTreeReaderArray("Double_t")(geniereader,"StdHepP4")
+
+print(f"{path}: {reader.GetNEntries()} events")
 for i in range(reader.GetNEntries()):
     nhits_muMTC = 0
+    #print(f"Event {i}: {hits(i).size()} hits, first particle is {mcparticles(i)[0].pdg_code} with pz {mcparticles(i)[0].momentum[2]}")
+    #print(eventheader(i).original_event_id)
+    grootracker_index = genietree.GetEntryNumberWithIndex(eventheader(i).original_event_id)
+    geniereader.SetEntry(grootracker_index)
+    #print(genieP4[3])
+    Ev = genieP4[3] #energy of the initial neutrino, not stored in the aegir file, but in the original genie file
+
     for h in hits(i):  # the hits of event i
         #store only charged hits
         if (simhits_helpers.charge(h) == 0):
@@ -65,8 +82,8 @@ for i in range(reader.GetNEntries()):
          per_detector[detname] += 1
          h_subids[detname].Fill(subdetectorID)
          h_hitP.Fill(simhits_helpers.momentum(h))
+         h_Ev.Fill(Ev)
 
-print(f"{path}: {reader.GetNEntries()} events")
 for name, n in per_detector.most_common():
     print(f"  {name!s:12} {n:7d} hits")
 
@@ -100,3 +117,8 @@ cP = ROOT.TCanvas("cP")
 cP.SetLogy()
 h_hitP.Draw()
 cP.Draw()
+
+cEv = ROOT.TCanvas("cEv")
+cEv.SetLogy()
+h_Ev.Draw()
+cEv.Draw()
