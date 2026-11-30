@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""
+Reading a aegir SND@SHiP simulation file and extract a NTuple with values for nu_eCC identification
+Launch from pixi aegir shell
+"""
+
+import collections
+import sys
+
+
+import ROOT
+import SND_SubDetInfo as SND
+import simhits_helpers
+
+def finish():
+    SND.finish()  # leave without PyROOT's teardown, which can crash
+
+storeNeutrals = False #store hits from neutral particles
+path = sys.argv[1] if len(sys.argv) > 1 else "nu_field_genie_reader_st_output.root"
+
+# An aegir file holds one RNTuple, "events", with one entry per event. A view
+# reads one field; calling it with an entry number gives that entry's value.
+reader = ROOT.RNTupleReader.Open("events", path)
+hits = reader.GetView["std::vector<SHiP::SimHit>"]("sim_hits")
+#simparticles = reader.GetView["std::vector<SHiP::SimParticle>"]("sim_particles")
+mcparticles = reader.GetView["std::vector<SHiP::MCParticle>"]("mc_particles")
+eventheader = reader.GetView["SHiP::EventHeader>"]("event_header")
+
+per_detector = collections.Counter()
+totEdep_detector = {}
+
+outfile = ROOT.TFile("aegir_highlevel_variables.root", "recreate")
+outntuple = ROOT.TNtuple("nu_aegir_info", "aegir_highlevel_variables.root",\
+                        "evID:orig_evID:vx:vy:vz:"\
+                        "NHitsHGC:NHitsMGC:NHitsMTC:"\
+                        "totEdep_HGC:totEdep_MGC:totEdep_MTC")
+
+print(f"{path}: {reader.GetNEntries()} events")
+for i in range(reader.GetNEntries()):
+    
+    aegir_evID = i #event id from aegir
+    orig_evID = eventheader(i).original_event_id #to match with GENIE
+    
+    #vertex position
+    vx = mcparticles(i)[0].vertex[0] #x mm
+    vy = mcparticles(i)[0].vertex[1] #y mm
+    vz = mcparticles(i)[0].vertex[2] #z mm
+    
+    per_detector.clear() #count for each event separately
+    totEdep_detector["HGC"] = 0.
+    totEdep_detector["MGC"] = 0.
+    totEdep_detector["MTC"] = 0.
+    #retrieve neutrino info only if GENIE file is open
+    
+    for h in hits(i):  # the hits of event i
+        #store only charged hits
+        if (simhits_helpers.charge(h) == 0 and not storeNeutrals):
+            continue
+        #now, get subdetector_id, according to detector_id
+        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
+        per_detector[detname] += 1
+        totEdep_detector[detname] += h.energy_deposit
+    #before end of iteration, fill output variables
+    outntuple.Fill(aegir_evID, orig_evID, vx, vy, vz,\
+                    per_detector["HGC"], per_detector["MGC"], per_detector["MTC"],
+                    totEdep_detector["HGC"], totEdep_detector["MGC"], totEdep_detector["MTC"])
+#end of loop, write output file
+outfile.cd()
+outntuple.Write()
+outfile.Close()
+
+finish()
