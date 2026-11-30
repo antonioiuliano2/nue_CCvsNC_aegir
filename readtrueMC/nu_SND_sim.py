@@ -20,8 +20,11 @@ def finish():
 path = sys.argv[1] if len(sys.argv) > 1 else "nu_field_genie_reader_st_output.root"
 grootrackerpath = sys.argv[2] if len(sys.argv) > 2 else "NONE"
 
-geniefile = ROOT.TFile.Open(grootrackerpath)
-genietree = geniefile.Get("gRooTracker")
+geniefile = None
+genietree = None
+if grootrackerpath != "NONE":
+ geniefile = ROOT.TFile.Open(grootrackerpath)
+ genietree = geniefile.Get("gRooTracker")
 
 # An aegir file holds one RNTuple, "events", with one entry per event. A view
 # reads one field; calling it with an entry number gives that entry's value.
@@ -37,7 +40,7 @@ h_xy = ROOT.TH2D("SND_xy", "SND hits;x [m];y [m]; hits", 100, -0.5, 0.5,100,-0.5
 h_zy = ROOT.TH2D("SND_zy", "SND hits;z [m];y [m]; hits", 100, 26, 32,100,-0.5,0.5)
 h_ID = ROOT.TH1D("SND_detID","SND Detector ID (here being main subdetector)",10,0,10)
 
-h_hitP = ROOT.TH1D("hitP","Momentum of hits[]",400,0,400)
+h_hitP = ROOT.TH1D("hitP","Momentum of hits;p[GeV/c]",400,0,400)
 h_Ev = ROOT.TH1D("Ev","Initial Neutrino Energy;E[GeV]",400,0,400)
 
 h_HGC_ids = ROOT.TH1D("HGC_detIDs","HGC Plane ID Hits",125,0,125)
@@ -48,41 +51,45 @@ h_subids = {"HGC":h_HGC_ids,"MGC":h_MGC_ids,"MTC":h_MTC_ids}
 
 ROOT.gStyle.SetOptStat(111111)
 
-cm2m = 0.001
-SND_ZSTART = 26425.000 #units are in mm
-SND_ZMTCSTART = 28000.000
-SND_ZEND = 31475.000
-genietree.BuildIndex("EvtNum")
-geniereader = ROOT.TTreeReader(genietree)
-genieP4 = ROOT.TTreeReaderArray("Double_t")(geniereader,"StdHepP4")
+mm2m = 0.001
+
+geniereader = None
+genieP4 = None
+
+if genietree:
+ genietree.BuildIndex("EvtNum")
+ geniereader = ROOT.TTreeReader(genietree)
+ genieP4 = ROOT.TTreeReaderArray("Double_t")(geniereader,"StdHepP4")
 
 print(f"{path}: {reader.GetNEntries()} events")
 for i in range(reader.GetNEntries()):
     nhits_muMTC = 0
     #print(f"Event {i}: {hits(i).size()} hits, first particle is {mcparticles(i)[0].pdg_code} with pz {mcparticles(i)[0].momentum[2]}")
     #print(eventheader(i).original_event_id)
-    grootracker_index = genietree.GetEntryNumberWithIndex(eventheader(i).original_event_id)
-    geniereader.SetEntry(grootracker_index)
-    #print(genieP4[3])
-    Ev = genieP4[3] #energy of the initial neutrino, not stored in the aegir file, but in the original genie file
+    
+    Ev = -999
+    #retrieve neutrino info only if GENIE file is open
+    if genietree:
+     grootracker_index = genietree.GetEntryNumberWithIndex(eventheader(i).original_event_id)
+     genietree.GetEntry(grootracker_index)
+     #print(genietree.fString.Data())
+     geniereader.SetEntry(grootracker_index)
+     Ev = genieP4[3] #energy of the initial neutrino, not stored in the aegir file, but in the original genie file
 
     for h in hits(i):  # the hits of event i
         #store only charged hits
         if (simhits_helpers.charge(h) == 0):
             continue
-        if (h.position[2] > SND_ZSTART and h.position[2] < SND_ZEND):
-         #if(h.pdg_code == 13 and h.track_id == 1):
-         #print(i,h.position[0],h.position[1],h.position[2])
-         h_z.Fill(h.position[2] * cm2m)
-         h_xy.Fill(h.position[0] * cm2m, h.position[1] * cm2m)
-         h_zy.Fill(h.position[2] * cm2m, h.position[1] * cm2m)
-         h_ID.Fill(h.detector_id)
-         #now, get subdetector_id, according to detector_id
-         subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
-         per_detector[detname] += 1
-         h_subids[detname].Fill(subdetectorID)
-         h_hitP.Fill(simhits_helpers.momentum(h))
-         h_Ev.Fill(Ev)
+        h_z.Fill(h.position[2] * mm2m)
+        h_xy.Fill(h.position[0] * mm2m, h.position[1] * mm2m)
+        h_zy.Fill(h.position[2] * mm2m, h.position[1] * mm2m)
+        h_ID.Fill(h.detector_id)
+        #now, get subdetector_id, according to detector_id
+        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
+        per_detector[detname] += 1
+        h_subids[detname].Fill(subdetectorID)
+        h_hitP.Fill(simhits_helpers.momentum(h))
+        h_Ev.Fill(Ev)
 
 for name, n in per_detector.most_common():
     print(f"  {name!s:12} {n:7d} hits")
@@ -118,7 +125,8 @@ cP.SetLogy()
 h_hitP.Draw()
 cP.Draw()
 
-cEv = ROOT.TCanvas("cEv")
-cEv.SetLogy()
-h_Ev.Draw()
-cEv.Draw()
+if genietree:
+ cEv = ROOT.TCanvas("cEv")
+ cEv.SetLogy()
+ h_Ev.Draw()
+ cEv.Draw()
