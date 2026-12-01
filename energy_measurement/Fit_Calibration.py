@@ -22,7 +22,7 @@ hE_vsEdeps_noMTC = r.TProfile2D("hE_vsEdeps_noMTC","Neutrino Energy vs deposits 
 #1D plots
 h_EvsEDep_HGC = r.TProfile("h_EvsEdep_HGC","Neutrino Energy vs deposit in HGC;Edep_HGC[GeV];E[GeV]",60,0.,1.5)
 h_EvsEDep_MGC = r.TProfile("h_EvsEdep_MGC","Neutrino Energy vs deposit in MGC;Edep_MGC[GeV];E[GeV]",50,0.,1.)
-h_EvsEDep_MTC = r.TProfile("h_EvsEdep_MTC","Neutrino Energy vs deposit in MTC;Edep_MGC[GeV];E[GeV]",50,0.,5.0)
+h_EvsEDep_MTC = r.TProfile("h_EvsEdep_MTC","Neutrino Energy vs deposit in MTC;Edep_MTC[GeV];E[GeV]",50,0.,5.0)
 
 fcalib3D = r.TF3("fcalib3D","[0]*x+[1]*y+[2]*z",0,1.5,0,1.,0,5.0)
 fcalib2D_noMTC = r.TF2("fcalib2D_noMTC","[0]*x+[1]*y",0,1.5,0,1.)
