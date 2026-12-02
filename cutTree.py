@@ -1,16 +1,15 @@
 import ROOT as r
+>|VTE(7600)import sys
 
-#inputfile = r.TFile.Open("2026_11_16_4e18_NeutrinoDetector_allflavours.rootracker.root")
-#inputtree = inputfile.Get("gRooTracker")
-
-#outputfile = r.TFile("CutSiTarget_2026_11_16_4e18_NeutrinoDetector_allflavours.rootracker.root","RECREATE")
-#outputtree = inputtree.CopyTree("EvtVtx[2]<27.90")
-
-inputfile = r.TFile.Open("2026_11_16_4e18_NeutrinoDetector_allflavours.gst.root")
-inputtree = inputfile.Get("gst")
-
-outputfile = r.TFile("CutSiTarget_2026_11_16_4e18_NeutrinoDetector_allflavours.gst.root","RECREATE")
-outputtree = inputtree.CopyTree("vtxz<27.90")
-
-outputtree.Write()
-outputfile.Close()
+inputfile = r.TFile.Open(sys.argv[1])
+outputfile = r.TFile("CutSiTarget_"+sys.argv[1],"RECREATE")
+if "gst" in inputfile.GetListOfKeys():
+ inputtree = inputfile.Get("gst")
+ outputtree = inputtree.CopyTree("vtxz<24.52")
+ outputtree.Write()
+ outputfile.Close()
+elif "gRooTracker" in inputfile.GetListOfKeys():
+ inputtree = inputfile.Get("gRooTracker")
+ outputtree = inputtree.CopyTree("EvtVtx[2]<24.52")
+ outputtree.Write()
+ outputfile.Close()
