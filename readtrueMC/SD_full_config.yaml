@@ -1,0 +1,16 @@
+#units are in mm
+HGC:
+ DetID: 4 #detID assigned in aegir for the HGC
+ Si_Zmin: 23003.7 #from target_L0_Si_X start z
+ Si_pitch: 11.3
+ Timing0_Z: 23452.0 
+ Timing1_Z: 23922.0
+ Timing_dZ: 18.0
+MGC:
+ DetID: 1 #detID assigned in aegir for the MGC
+ SiPad_Zmin: 24439.3 #from mgc_L0_Si start z
+ SiPad_pitch: 20.0
+MTC:
+ DetID: 0 #detID assigned in aegir for the MTC
+ MTC_Zmin: 24681.0 #from hcal_S0_L0_tile start z 
+ MTC_pitch: 80.0
