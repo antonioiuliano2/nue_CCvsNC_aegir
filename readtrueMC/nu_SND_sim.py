@@ -7,18 +7,29 @@ Tested in pixi aegir shell
 """
 
 import collections
-import sys
-
+import argparse
 
 import ROOT
 import SND_SubDetInfo as SND
 import simhits_helpers
+import yaml
+
+#define script arguments
+parser = argparse.ArgumentParser()
+
+parser.add_argument("-f","--aegirfile",help="Path to aegir simulation file",required = True)
+parser.add_argument("-f1","--geniefile",help="Path to GENIE gRooTracker simulation file",required = False, default = "NONE")
+parser.add_argument("-c","--configfile",help="Path to SD yaml config file", required = True)
+
+options = parser.parse_args()
+SDconfigfile = open(options.configfile,"r")
+SDconfig = yaml.load(SDconfigfile, Loader=yaml.BaseLoader)
 
 def finish():
     SND.finish()  # leave without PyROOT's teardown, which can crash
 
-path = sys.argv[1] if len(sys.argv) > 1 else "nu_field_genie_reader_st_output.root"
-grootrackerpath = sys.argv[2] if len(sys.argv) > 2 else "NONE"
+path = options.aegirfile
+grootrackerpath = options.geniefile
 
 geniefile = None
 genietree = None
@@ -85,7 +96,8 @@ for i in range(reader.GetNEntries()):
         h_zy.Fill(h.position[2] * mm2m, h.position[1] * mm2m)
         h_ID.Fill(h.detector_id)
         #now, get subdetector_id, according to detector_id
-        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
+        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2],SDconfig)
+        #Fill histograms and counters        
         per_detector[detname] += 1
         h_subids[detname].Fill(subdetectorID)
         h_hitP.Fill(simhits_helpers.momentum(h))

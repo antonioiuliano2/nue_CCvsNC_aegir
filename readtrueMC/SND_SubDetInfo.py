@@ -9,39 +9,37 @@ def finish(status=0):
     sys.stderr.flush()
     os._exit(status)
 
-def get_Si_X_number(hit_z):
-    """among the 120 stations, which one does the hit belong to"""
-    Si_Zmin = 26488.7
-    Si_pitch = 11.3 #actually needed the distance between two consecutive Si stations
-    #there are 3 timing station, 18 mm each
-    timing_dz = 18
-    if hit_z > 27407:
-        ztimingoffset = timing_dz * 2
-    elif hit_z > 26937:
-        ztimingoffset = timing_dz
+def get_Si_X_number(hit_z, Si_Zmin, Si_pitch, Timing0_Z, Timing1_Z, Timing_dZ):
+    """among the HGC stations, which one does the hit belong to"""
+    if hit_z > Timing1_Z:
+        ztimingoffset = Timing_dZ * 2
+    elif hit_z > Timing0_Z:
+        ztimingoffset = Timing_dZ
     else:
         ztimingoffset = 0
     return int((hit_z - Si_Zmin - ztimingoffset) / Si_pitch)
 
-def get_SiPad_number(hit_z):
-    """among the 10 SiPads, which one does the hit belong to"""
-    SiPad_Zmin = 27923.5
-    SiPad_pitch = 20.0 #20.0 mm
+def get_SiPad_number(hit_z, SiPad_Zmin, SiPad_pitch):
+    """among the MGC SiPads, which one does the hit belong to"""
     return int((hit_z - SiPad_Zmin) / SiPad_pitch)
 
-def get_MTC_Station_number(hit_z):
-    """among the 42 MTC stations, which one does the hit belong to"""
-    MTC_Zmin = 28180.5 
-    MTC_pitch = 80.0 #80.0 mm
+def get_MTC_Station_number(hit_z, MTC_Zmin, MTC_pitch):
+    """among the MTC stations, which one does the hit belong to"""
     return int((hit_z - MTC_Zmin) / MTC_pitch)
 
-def get_subdetID(hit_detectorID, hit_z):
-    if (hit_detectorID == 0):
-        return get_MTC_Station_number(hit_z), "MTC"
-    elif (hit_detectorID == 1):
-        return get_SiPad_number(hit_z), "MGC"
-    elif (hit_detectorID == 4):
-        return get_Si_X_number(hit_z), "HGC"
+def get_subdetID(hit_detectorID, hit_z, SD_config):
+    if (hit_detectorID == int(SD_config["MTC"]["DetID"])):
+        MTC_config = SD_config["MTC"]
+        return get_MTC_Station_number(hit_z, float(MTC_config["MTC_Zmin"]),float(MTC_config["MTC_pitch"])), "MTC"
+    elif (hit_detectorID == int(SD_config["MGC"]["DetID"])):
+        MGC_config = SD_config["MGC"]
+        return get_SiPad_number(hit_z,float(MGC_config["SiPad_Zmin"]),float(MGC_config["SiPad_pitch"])), "MGC"
+    elif (hit_detectorID == int(SD_config["HGC"]["DetID"])):
+        HGC_config = SD_config["HGC"]
+        return get_Si_X_number(hit_z,
+                               float(HGC_config["Si_Zmin"]),float(HGC_config["Si_pitch"]),
+                               float(HGC_config["Timing0_Z"]),float(HGC_config["Timing1_Z"]),float(HGC_config["Timing_dZ"])
+                               ), "HGC"
     else:
         print("No Valid Detector Number {}! Please check".format(hit_detectorID))
         finish(-1)

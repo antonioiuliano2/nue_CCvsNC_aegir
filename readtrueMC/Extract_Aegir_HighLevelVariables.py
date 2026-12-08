@@ -5,18 +5,28 @@ Launch from pixi aegir shell
 """
 
 import collections
-import sys
-
+import argparse
 
 import ROOT
 import SND_SubDetInfo as SND
 import simhits_helpers
+import yaml
+
+#define script arguments
+parser = argparse.ArgumentParser()
+
+parser.add_argument("-f","--aegirfile",help="Path to aegir simulation file",required = True)
+parser.add_argument("-c","--configfile",help="Path to SD yaml config file", required = True)
+parser.add_argument("--storeNeutrals",action="store_true",help="Store hits from neutral particles(default=False)")
+
+options = parser.parse_args()
+SDconfigfile = open(options.configfile,"r")
+SDconfig = yaml.load(SDconfigfile, Loader=yaml.BaseLoader)
 
 def finish():
     SND.finish()  # leave without PyROOT's teardown, which can crash
 
-storeNeutrals = False #store hits from neutral particles
-path = sys.argv[1] if len(sys.argv) > 1 else "nu_field_genie_reader_st_output.root"
+path = options.aegirfile
 
 # An aegir file holds one RNTuple, "events", with one entry per event. A view
 # reads one field; calling it with an entry number gives that entry's value.
@@ -54,10 +64,10 @@ for i in range(reader.GetNEntries()):
     
     for h in hits(i):  # the hits of event i
         #store only charged hits
-        if (simhits_helpers.charge(h) == 0 and not storeNeutrals):
+        if (simhits_helpers.charge(h) == 0 and not options.storeNeutrals):
             continue
         #now, get subdetector_id, according to detector_id
-        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2])
+        subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2],SDconfig)
         per_detector[detname] += 1
         totEdep_detector[detname] += h.energy_deposit
     #before end of iteration, fill output variables
