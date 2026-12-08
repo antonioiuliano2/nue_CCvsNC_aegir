@@ -18,10 +18,24 @@ parser = argparse.ArgumentParser()
 parser.add_argument("-f","--aegirfile",help="Path to aegir simulation file",required = True)
 parser.add_argument("-c","--configfile",help="Path to SD yaml config file", required = True)
 parser.add_argument("--storeNeutrals",action="store_true",help="Store hits from neutral particles(default=False)")
+parser.add_argument("--maskMTCChannels",action="store_true",help="Mask MTC channels not staged for initial configuration")
+parser.add_argument("--maskMGCChannels",action="store_true",help="Mask MGC channels not staged for initial configuration")
 
 options = parser.parse_args()
+
+print("Initialization step")
+print("Reading input file: {}".format(options.aegirfile))
+print("Reading SD config file: {}".format(options.configfile))
+print("\n")
+print("Neutrals are stored: {}".format(options.storeNeutrals))
+print("Masking MTC channels not staged for initial configuration: {}".format(options.maskMTCChannels))
+print("Masking MGC channels not staged for initial configuration: {}".format(options.maskMGCChannels))
+print("\n")
 SDconfigfile = open(options.configfile,"r")
 SDconfig = yaml.load(SDconfigfile, Loader=yaml.BaseLoader)
+
+activeIDs_MTC = [7,14,21,28,35,41]
+activeIDs_MGC = [0,2,4,6,8,10,12,14,16,18]
 
 def finish():
     SND.finish()  # leave without PyROOT's teardown, which can crash
@@ -68,6 +82,15 @@ for i in range(reader.GetNEntries()):
             continue
         #now, get subdetector_id, according to detector_id
         subdetectorID, detname = SND.get_subdetID(h.detector_id,h.position[2],SDconfig)
+
+        #masking planes not included in staged version for Run 4
+        if (detname == "MGC" and options.maskMGCChannels):
+            if subdetectorID not in activeIDs_MGC:
+                continue
+        if (detname == "MTC" and options.maskMTCChannels):
+            if subdetectorID not in activeIDs_MTC:
+                continue
+
         per_detector[detname] += 1
         totEdep_detector[detname] += h.energy_deposit
     #before end of iteration, fill output variables
