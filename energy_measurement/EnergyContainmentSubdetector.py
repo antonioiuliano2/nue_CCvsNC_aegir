@@ -11,12 +11,14 @@ genieinfofile = r.TFile.Open(sys.argv[2])
 genieinfotree = genieinfofile.Get("nu_genie_info")
 
 aegirinfotree.AddFriend(genieinfotree)
-
-hEdepHGC_vz = r.TProfile("hEdepHGC_vz","Fraction of energy deposited in HGC vs vertex z;vz[m];Edep/E",60,26, 28)
-hEdepMGC_vz = r.TProfile("hEdepMGC_vz","Fraction of energy deposited in MGC vs vertex z;vz[m];Edep/E",60,26, 28)
-hEdepMTC_vz = r.TProfile("hEdepMTC_vz","Fraction of energy deposited in MTC vs vertex z;vz[m];Edep/E",60,26, 28)
-
 mm2m = 0.001
+vzmin = aegirinfotree.GetMinimum("vz") * mm2m
+vzmax = aegirinfotree.GetMaximum("vz") * mm2m
+
+hEdepHGC_vz = r.TProfile("hEdepHGC_vz","Fraction of energy deposited in HGC vs vertex z;vz[m];Edep/E",60,vzmin, vzmax)
+hEdepMGC_vz = r.TProfile("hEdepMGC_vz","Fraction of energy deposited in MGC vs vertex z;vz[m];Edep/E",60,vzmin, vzmax)
+hEdepMTC_vz = r.TProfile("hEdepMTC_vz","Fraction of energy deposited in MTC vs vertex z;vz[m];Edep/E",60,vzmin, vzmax)
+
 for event in aegirinfotree:
     #exclude numuCC
     if r.TMath.Abs(event.nu_pdg) == 14 and event.is_cc:
