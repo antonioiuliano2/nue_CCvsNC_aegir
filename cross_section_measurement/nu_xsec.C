@@ -6,6 +6,26 @@
 //>>.L nu_yield.C
 //generate_neutrinos()
 //now with an options for logbinnins!
+
+void inacceptance(){
+  //propatage flux neutrino banally tx * dz and check which are in dx and dy
+  const float dz = 22.86; //note: GENIE units are in m!
+  auto df = ROOT::RDataFrame("flux","shuffled_Mbias2026_finaltarget_Cascade2026P8_merged_nuflux_gsimple.root");
+  //select only electron neutrinos here
+  auto dfnue = df.Filter("pdg==-12");
+  auto dftx_ty = dfnue.Define("tx","px/pz").Define("ty","py/pz");
+  auto dfnueacc = dftx_ty.Define("xdet","tx*22.86")
+                         .Define("ydet","ty*22.86")
+                         .Filter("abs(xdet)<0.2 && abs(ydet)<0.2");
+  //fill histogram of neutrino energy in acceptance
+  auto hnueacc = dfnueacc.Histo1D({"hnueacc","Electron neutrinos in acceptance;E[GeV];N",400,0,400},"E","wgt");
+  //save histogram to file
+  TFile *fout = new TFile("nuebar_inacceptance.root","RECREATE");
+  hnueacc->Scale(5e+13/1.4646e+09);
+  hnueacc->Write();
+  fout->Close();
+}
+
 void generate_neutrinos(int neutrinosource = 2, bool uselogbins=false){ //generate neutrino produced spectra according to Thomas histograms
 
  //400,0,400
@@ -41,7 +61,7 @@ void generate_neutrinos(int neutrinosource = 2, bool uselogbins=false){ //genera
   hnu_p[-16] =  (TH1D*) fInputFile->Get("-16");
  }
 
- Float_t deltaz = 2206.; //distance between center of proton target and center of neutrino target
+ Float_t deltaz = 2206.; //distance between scoring plane and center of neutrino target
  //Float_t deltaz = 2500.; //used in SHiP ECN3 Proposal(we do not have the geometry yet)
  //Float_t deltaz = 3190.; //old SHiP ECN3 before Guglielmo's work in muon shield
  Double_t targetdx = 20.; //for geometrical acceptance requirement (half-size!)
@@ -224,12 +244,14 @@ void BinLogX(TH1 *h)
 
 //general layout with FORM to estimate number of neutrino interactions 
 Double_t nu_xsec(bool uselogbins = false){     
-  TFile *fnuint = TFile::Open("NumuCC_gst.root");
-  double npot_int = 4e+18;
-  TFile *flux = TFile::Open("neutrinos_detector.root");
-  double npot_flux = 5e+13;
+  TFile *fnuint = TFile::Open("nue_bar_CCDIS_1year.root");
+  double npot_int = 4e+19;
+  //TFile *flux = TFile::Open("neutrinos_detector.root");
   
-  TH1D *hfluxnu = (TH1D*) flux->Get("hnu_mu");
+  //TH1D *hfluxnu = (TH1D*) flux->Get("hnu_e");
+  TFile *flux = TFile::Open("nuebar_inacceptance.root");
+  TH1D *hfluxnu = (TH1D*) flux->Get("hnueacc");
+  double npot_flux = 5e+13;
   //rescaling flux to interacting POT normalization (i.e. how many POT i have measured or simulated);
   hfluxnu->Scale(npot_int/npot_flux);
 
@@ -237,6 +259,7 @@ Double_t nu_xsec(bool uselogbins = false){
   const Int_t Z = 74;
 
   Float_t Ninteracting = 0.;
+  Double_t errN = 0.; //error of Ninteracting
   Double_t mass = 1290*1e+3; //mass in grams (SND Silicon/W target in muon shield)
   Double_t surface = 40. * 40.; //surface in square centimetres (squared configuration) (dx and dy here are of course full size, not half size)
    
@@ -250,9 +273,10 @@ Double_t nu_xsec(bool uselogbins = false){
 
   //cout<<"Reading histogram with nbins "<<nbins<<" from minimum energy "<<Emin<<" to maximum energy "<<Emax<<endl;
 
-  TH1D *hspectrum_int = (TH1D*)fnuint->Get("hEv");
-  TGraph *g_xsec = new TGraph();
-  TGraph *g_xsec_overE = new TGraph();
+  //TH1D *hspectrum_int = (TH1D*)fnuint->Get("hEv");
+  TH1D *hspectrum_int = (TH1D*)fnuint->Get("hEv_nue");
+  TGraphErrors *g_xsec = new TGraphErrors();
+  TGraphErrors *g_xsec_overE = new TGraphErrors();
   hfluxnu->Rebin(10);
 
   for (int n = 0; n < hspectrum_int->GetNbinsX(); n++){
@@ -263,20 +287,36 @@ Double_t nu_xsec(bool uselogbins = false){
    else x = hfluxnu->GetXaxis()->GetBinCenter(n+1);
 
    Ninteracting = hspectrum_int->GetBinContent(n+1);
+   errN = TMath::Sqrt(Ninteracting);
    //Ninteracting = ysec *1e-38 * NT * y/surface;  
    Lumi = 1e-38 * NT * y/surface;  //integrated luminosity, for N = L sigma
    cout<<n<<" "<<Ninteracting<<" "<<Lumi<<endl; 
-   ysec = Ninteracting/Lumi;
+   ysec = Ninteracting/Lumi; //assume flux and energy without errors for now
    //hspectrum_int->GetXaxis()->SetRange(1,nbins);
-   g_xsec->AddPoint(x,ysec);
-   g_xsec_overE->AddPoint(x,ysec/(x*A));
+   g_xsec->AddPointError(x,ysec, 0., errN/Lumi);
+   g_xsec_overE->AddPointError(x,ysec/(x*A), 0., errN/(Lumi*x*A));
   }
+
+  //drawing also xsec from GENIE as reference
+  TFile *genieref = TFile::Open("genie_xsec_ref_antinue.root");
+  TGraph *refxsec = (TGraph*) genieref->Get("xsec");
+  TGraph *refxsecN_E = (TGraph*) refxsec->Clone();
+  int npoints = refxsecN_E->GetN();
+  for (int ipoint = 0; ipoint < npoints; ipoint++){
+    float x = refxsecN_E->GetPointX(ipoint);
+    refxsecN_E->SetPoint(ipoint,x,refxsecN_E->GetPointY(ipoint)/(x*A));
+  }
+
   TCanvas *cxsec = new TCanvas();
-  g_xsec->Draw("AP*");
+  g_xsec->Draw("APE");
+  refxsec->SetLineColor(kRed);
+  refxsec->Draw("SAME");
   cxsec->Draw();
 
   TCanvas *cxsec2 = new TCanvas();
-  g_xsec_overE->Draw("AP*");
+  g_xsec_overE->Draw("APE");
+  refxsecN_E->SetLineColor(kRed);
+  refxsecN_E->Draw("SAME");
   cxsec2->Draw();
   return 0;
 }
