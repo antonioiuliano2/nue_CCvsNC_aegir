@@ -38,14 +38,35 @@ void inacceptance(){
   fout->Close();
 }
 
+void applyefficiency(){
+  TFile *fnuint = TFile::Open("Calibrated_energies_ccdis.root");
+  TH1D *hspectrum_int = (TH1D*)fnuint->Get("h_Epred");
+
+  TFile *fefficiency = TFile::Open("efficiency.root");
+  TEfficiency *hefficiency = (TEfficiency*) fefficiency->Get("hERun4_clone");
+  hefficiency->Draw("AP*");
+  TH1D *hinteracting = new TH1D("hinteracting","Interacting neutrinos;E [GeV];Entries",20,0,200);
+  for (int n = 0; n < hspectrum_int->GetNbinsX(); n++){
+   if (hefficiency->GetEfficiency(n+1) == 0) continue;
+   double Ninteracting = hspectrum_int->GetBinContent(n+1)/hefficiency->GetEfficiency(n+1);
+   hinteracting->SetBinContent(n+1,Ninteracting);
+  }
+  TCanvas *cinteracting = new TCanvas();
+  hinteracting->Draw();
+
+
+
+
+}
+
 Double_t nu_xsec(){     
-  TFile *fnuint = TFile::Open("nue_bar_CCDIS_1year.root");
-  double npot_int = 4e+19;
+  TFile *fnuint = TFile::Open("Calibrated_energies_ccdis.root");
+  double npot_int = 2e+19;
   //TFile *flux = TFile::Open("neutrinos_detector.root");
   
   //TH1D *hfluxnu = (TH1D*) flux->Get("hnu_e");
   TFile *flux = TFile::Open("neutrinos_inacceptance.root");
-  TH1D *hfluxnu = (TH1D*) flux->Get("hnu_ebar");
+  TH1D *hfluxnu = (TH1D*) flux->Get("hnu_e");
   double npot_flux = 5e+13;
   //rescaling flux to interacting POT normalization (i.e. how many POT i have measured or simulated);
   hfluxnu->Scale(npot_int/npot_flux);
@@ -55,7 +76,7 @@ Double_t nu_xsec(){
 
   Float_t Ninteracting = 0.;
   Double_t errN = 0.; //error of Ninteracting
-  Double_t mass = 1290*1e+3; //mass in grams (SND Silicon/W target in muon shield)
+  Double_t mass = 645*1e+3; //mass in grams (SND Silicon/W target in muon shield)
   Double_t surface = 40. * 40.; //surface in square centimetres (squared configuration) (dx and dy here are of course full size, not half size)
    
   Double_t avogadro = 6.022e+23;
@@ -69,29 +90,38 @@ Double_t nu_xsec(){
   //cout<<"Reading histogram with nbins "<<nbins<<" from minimum energy "<<Emin<<" to maximum energy "<<Emax<<endl;
 
   //TH1D *hspectrum_int = (TH1D*)fnuint->Get("hEv");
-  TH1D *hspectrum_int = (TH1D*)fnuint->Get("hEv_nue");
+  TH1D *hspectrum_int = (TH1D*)fnuint->Get("h_Epred");
+
+  TFile *fefficiency = TFile::Open("efficiency.root");
+  TEfficiency *hefficiency = (TEfficiency*) fefficiency->Get("hERun4_clone");
+  hefficiency->Draw("AP*");
+
   TGraphErrors *g_xsec = new TGraphErrors();
   TGraphErrors *g_xsec_overE = new TGraphErrors();
   hfluxnu->Rebin(10);
 
   for (int n = 0; n < hspectrum_int->GetNbinsX(); n++){
-  
+   if (hfluxnu->GetBinContent(n+1) == 0) continue;
+   if (hefficiency->GetEfficiency(n+1) == 0) continue;
    y = hfluxnu->GetBinContent(n+1);
    x = hfluxnu->GetXaxis()->GetBinCenter(n+1);
-
-   Ninteracting = hspectrum_int->GetBinContent(n+1);
-   errN = TMath::Sqrt(Ninteracting);
+   cout<<n<<" "<<hefficiency->GetEfficiency(n+1)<<endl;
+   //Ninteracting = hspectrum_int->GetBinContent(n+1)/0.8; //flat efficiency
+   Ninteracting = hspectrum_int->GetBinContent(n+1)/hefficiency->GetEfficiency(n+1);
+   errN = TMath::Sqrt(hspectrum_int->GetBinContent(n+1))/hefficiency->GetEfficiency(n+1);
    //Ninteracting = ysec *1e-38 * NT * y/surface;  
    Lumi = 1e-38 * NT * y/surface;  //integrated luminosity, for N = L sigma
    cout<<n<<" "<<Ninteracting<<" "<<Lumi<<endl; 
    ysec = Ninteracting/Lumi; //assume flux and energy without errors for now
    //hspectrum_int->GetXaxis()->SetRange(1,nbins);
-   g_xsec->AddPointError(x,ysec, 0., errN/Lumi);
-   g_xsec_overE->AddPointError(x,ysec/(x*A), 0., errN/(Lumi*x*A));
+   g_xsec->AddPointError(x,ysec, x/10., errN/Lumi);
+   //propagate the error
+   double dE = 1./10 + (errN/Lumi)/ysec;
+   g_xsec_overE->AddPointError(x,ysec/(x*A), x/10., dE * ysec/(x*A));
   }
 
   //drawing also xsec from GENIE as reference
-  TFile *genieref = TFile::Open("genie_xsec_ref_antinue.root");
+  TFile *genieref = TFile::Open("../genie_xsec_ref.root");
   TGraph *refxsec = (TGraph*) genieref->Get("xsec");
   TGraph *refxsecN_E = (TGraph*) refxsec->Clone();
   int npoints = refxsecN_E->GetN();
@@ -102,11 +132,13 @@ Double_t nu_xsec(){
 
   TCanvas *cxsec = new TCanvas();
   g_xsec->Draw("APE");
+  g_xsec->SetTitle("Neutrino cross section;E [GeV];#sigma [10^{-38}cm^{2}]");
   refxsec->SetLineColor(kRed);
   refxsec->Draw("SAME");
   cxsec->Draw();
 
   TCanvas *cxsec2 = new TCanvas();
+  g_xsec_overE->SetTitle("Neutrino cross section over energy;E [GeV];#sigma/E [10^{-38}cm^{2}/GeV]");
   g_xsec_overE->Draw("APE");
   refxsecN_E->SetLineColor(kRed);
   refxsecN_E->Draw("SAME");
