@@ -1,6 +1,8 @@
 local lib = import 'lib.libsonnet';
+function(infile="gntp.0.rootracker.root",seed=null, ecut=0.001, events=100000)
 {
-  driver: lib.driver(1000),
+  stage: lib.stage,
+  driver: lib.driver(events),
   sources: {
     field: lib.field_placements(),
     geometry: lib.geomodel_geometry {
@@ -10,7 +12,7 @@ local lib = import 'lib.libsonnet';
                         {pattern:'neutrino_detector/target/Si_X',detector:'TimingDetector'}],
     },
     genie_reader: lib.genie_reader{
-      file: 'CutSiTarget_2026_11_16_4e18_NeutrinoDetector_allflavours.rootracker.root'
+      file: infile
     },
   },
   modules: {
@@ -24,7 +26,7 @@ local lib = import 'lib.libsonnet';
       cpp: 'geant4_module',
       physics_list: 'FTFP_BERT',
       sd_mode: 'scoring',
-      energy_cut_threshold: 0.001, // GeV (kill tracks below 1 MeV)
+      energy_cut_threshold: ecut, // GeV (kill tracks below 1 MeV)
       energy_cut: true,
       particle_ke_cut: 0.1 //GeV (the usual do not store if Ekin<100 MeV cut)
     },
