@@ -1,0 +1,13 @@
+executable            = convert_genie.sh
+arguments             = $(ProcId) 4e+19 1000
+
+output                = output/$(ClusterId).$(ProcId).out
+error                 = error/$(ClusterId).$(ProcId).err
+log                   = log/$(ClusterId).log
+transfer_output_files = ""
+
++JobFlavour           = "longlunch"
+request_cpus          = 1
+MY.WantOS             = "el9"
+
+queue 10
