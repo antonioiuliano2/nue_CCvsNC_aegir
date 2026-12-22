@@ -35,7 +35,7 @@ pixi cvmfs "$AEGIRGENIE" bash -c '
     --message-thresholds $GENIE/config/Messenger_laconic.xml \
     --tune $TUNE \
     --cross-sections $XSECTION \
-    --seed $SEED \
+    --seed $SEED > /dev/null 2>&1 \
 '
 
 # Copy under a temporary name and rename, so that a partial file never
